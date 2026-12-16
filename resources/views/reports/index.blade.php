@@ -51,11 +51,124 @@
 
             <!-- SECCIÓN DEL HISTORIAL COMPLETO -->
             <div class="bg-white rounded-2xl shadow-lg border border-slate-100 p-6">
-                <h3 class="text-xl font-extrabold text-slate-800 mb-6 flex items-center gap-2">
+
+                <h3 class="text-xl font-extrabold text-slate-800 mb-4 flex items-center gap-2">
                     <svg class="w-6 h-6 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                     Historial Completo de Cargas
                 </h3>
 
+                <!-- FILA ÚNICA: BUSCADOR A LA IZQUIERDA + BOTÓN FILTRO (SOLO ÍCONO) A LA DERECHA -->
+                <div class="relative mb-5 flex items-center justify-between gap-3">
+
+                    <!-- Buscador izquierdo -->
+                    <form method="GET" action="{{ route('reports.index') }}" class="flex items-center gap-1.5 shrink-0">
+                        @if(request('channel_id'))
+                            <input type="hidden" name="channel_id" value="{{ request('channel_id') }}">
+                        @endif
+                        @if(request('fecha_desde'))
+                            <input type="hidden" name="fecha_desde" value="{{ request('fecha_desde') }}">
+                        @endif
+                        @if(request('fecha_hasta'))
+                            <input type="hidden" name="fecha_hasta" value="{{ request('fecha_hasta') }}">
+                        @endif
+                        @if(request('orden'))
+                            <input type="hidden" name="orden" value="{{ request('orden') }}">
+                        @endif
+
+                        <input type="text"
+                               name="buscar"
+                               value="{{ request('buscar') }}"
+                               placeholder="Buscar..."
+                               class="w-44 sm:w-56 rounded-lg border-slate-300 bg-white text-xs text-slate-700 py-1.5 px-2.5 focus:border-indigo-500 focus:ring-indigo-500">
+                        <button type="submit"
+                                title="Buscar"
+                                class="shrink-0 px-3 py-1.5 rounded-lg bg-slate-800 text-white hover:bg-slate-700 text-xs font-semibold transition-colors">
+                            Buscar
+                        </button>
+                    </form>
+
+                    <!-- Botón Filtro (solo ícono) a la derecha -->
+                    <div class="flex items-center gap-2 shrink-0">
+                        @if(request()->anyFilled(['buscar', 'channel_id', 'fecha_desde', 'fecha_hasta']) || (request('orden') && request('orden') !== 'fecha_desc'))
+                            <a href="{{ route('reports.index') }}"
+                               class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition-colors">
+                                Limpiar
+                            </a>
+                        @endif
+
+                        <button type="button"
+                                onclick="togglePopoverFiltro()"
+                                title="Filtros"
+                                aria-label="Filtros"
+                                class="inline-flex items-center justify-center p-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"></path></svg>
+                        </button>
+                    </div>
+
+                    <!-- MENÚ FLOTANTE SUPERPUESTO DE FILTROS -->
+                    <div id="popoverFiltro"
+                         class="hidden absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-xl border border-slate-200 p-4 z-30">
+                        <form method="GET" action="{{ route('reports.index') }}" class="space-y-3">
+                            @if(request('buscar'))
+                                <input type="hidden" name="buscar" value="{{ request('buscar') }}">
+                            @endif
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Ruta / Canal</label>
+                                <select name="channel_id" class="w-full rounded-lg border-slate-300 text-xs text-slate-700 py-1.5 px-2.5 focus:border-indigo-500 focus:ring-indigo-500">
+                                    <option value="">Todas las rutas</option>
+                                    @foreach($channels as $channel)
+                                        <option value="{{ $channel->id }}" {{ request('channel_id') == $channel->id ? 'selected' : '' }}>
+                                            {{ $channel->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Desde</label>
+                                    <input type="date"
+                                           name="fecha_desde"
+                                           value="{{ request('fecha_desde') }}"
+                                           class="w-full rounded-lg border-slate-300 text-xs text-slate-700 py-1.5 px-2 focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Hasta</label>
+                                    <input type="date"
+                                           name="fecha_hasta"
+                                           value="{{ request('fecha_hasta') }}"
+                                           class="w-full rounded-lg border-slate-300 text-xs text-slate-700 py-1.5 px-2 focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Ordenar por</label>
+                                <select name="orden" class="w-full rounded-lg border-slate-300 text-xs text-slate-700 py-1.5 px-2.5 focus:border-indigo-500 focus:ring-indigo-500">
+                                    <option value="fecha_desc" {{ request('orden', 'fecha_desc') == 'fecha_desc' ? 'selected' : '' }}>Fecha: Mayor a menor</option>
+                                    <option value="fecha_asc" {{ request('orden') == 'fecha_asc' ? 'selected' : '' }}>Fecha: Menor a mayor</option>
+                                    <option value="cantidad_desc" {{ request('orden') == 'cantidad_desc' ? 'selected' : '' }}>Cantidad: Mayor a menor</option>
+                                    <option value="cantidad_asc" {{ request('orden') == 'cantidad_asc' ? 'selected' : '' }}>Cantidad: Menor a mayor</option>
+                                    <option value="ruta_asc" {{ request('orden') == 'ruta_asc' ? 'selected' : '' }}>Ruta: A - Z</option>
+                                    <option value="ruta_desc" {{ request('orden') == 'ruta_desc' ? 'selected' : '' }}>Ruta: Z - A</option>
+                                </select>
+                            </div>
+
+                            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                                <button type="button"
+                                        onclick="togglePopoverFiltro()"
+                                        class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold">
+                                    Cerrar
+                                </button>
+                                <button type="submit"
+                                        class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                                    Aplicar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+<br>
                 <div class="overflow-x-auto rounded-xl border border-slate-200">
                     <table class="min-w-full divide-y divide-slate-200">
                         <thead class="bg-slate-800 text-white">
@@ -77,28 +190,28 @@
                                         <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">{{ $sale->quantity }} Cajas</span>
                                     </td>
                                     <td class="px-6 py-3 whitespace-nowrap text-right text-sm font-medium">
-    <div class="inline-flex items-center justify-end gap-2">
-        <button type="button"
-                onclick="openEditSaleModal(this)"
-                data-url="{{ route('sales.update', $sale->id) }}"
-                data-date="{{ \Carbon\Carbon::parse($sale->sale_date)->format('Y-m-d') }}"
-                data-channel-id="{{ $sale->channel_id }}"
-                data-product-id="{{ $sale->product_id }}"
-                data-quantity="{{ $sale->quantity }}"
-                class="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 font-bold text-xs transition-colors">
-            Editar
-        </button>
+                                        <div class="inline-flex items-center justify-end gap-2">
+                                            <button type="button"
+                                                    onclick="openEditSaleModal(this)"
+                                                    data-url="{{ route('sales.update', $sale->id) }}"
+                                                    data-date="{{ \Carbon\Carbon::parse($sale->sale_date)->format('Y-m-d') }}"
+                                                    data-channel-id="{{ $sale->channel_id }}"
+                                                    data-product-id="{{ $sale->product_id }}"
+                                                    data-quantity="{{ $sale->quantity }}"
+                                                    class="inline-flex items-center px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 hover:bg-amber-200 font-bold text-xs transition-colors">
+                                                Editar
+                                            </button>
 
-        <form action="{{ route('sales.destroy', $sale->id) }}" method="POST" class="m-0 inline" onsubmit="return confirm('¿Eliminar este registro de carga?');">
-            @csrf
-            @method('DELETE')
-            <button type="submit"
-                    class="inline-flex items-center px-3 py-1.5 rounded-lg bg-rose-100 text-rose-800 hover:bg-rose-200 font-bold text-xs transition-colors">
-                Eliminar
-            </button>
-        </form>
-    </div>
-</td>
+                                            <form action="{{ route('sales.destroy', $sale->id) }}" method="POST" class="m-0 inline" onsubmit="return confirm('¿Eliminar este registro de carga?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                        class="inline-flex items-center px-3 py-1.5 rounded-lg bg-rose-100 text-rose-800 hover:bg-rose-200 font-bold text-xs transition-colors">
+                                                    Eliminar
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
@@ -184,6 +297,11 @@
     <!-- Script de Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
+        function togglePopoverFiltro() {
+            const pop = document.getElementById('popoverFiltro');
+            pop.classList.toggle('hidden');
+        }
+
         function openEditSaleModal(button) {
             const modal = document.getElementById('editSaleModal');
             const form = document.getElementById('editSaleForm');

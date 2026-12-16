@@ -20,11 +20,12 @@ class DashboardController extends Controller
         $products = Product::with('channels')->get();
         $packagings = \App\Models\Packaging::all();
         
-        // 2. Últimas ventas para la pestaña "Registro Diario"
-        $recentSales = Sale::with(['channel', 'product'])
-            ->orderBy('created_at', 'desc')
-            ->take(5)
-            ->get();
+        // 2. Todas las ventas registradas en el día actual para "Registro Diario"
+            $recentSales = Sale::with(['channel', 'product'])
+                ->whereDate('sale_date', now()->toDateString())
+                ->orderByDesc('created_at')
+                ->orderByDesc('id')
+                ->get();
 
         // 3. Fechas para el reporte de "Cierre Mensual"
         $mesSeleccionado = $request->input('mes', date('Y-m')); 

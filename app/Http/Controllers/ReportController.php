@@ -2,43 +2,103 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Channel;
+use App\Models\Product;
 use App\Models\Sale;
-use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class ReportController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // 1. Historial Completo Paginado (15 registros por página)
-        $allSales = Sale::with(['channel', 'product'])->orderBy('sale_date', 'desc')->orderBy('created_at', 'desc')->paginate(15);
+        // --- 1. TUS DATOS DE GRÁFICOS (conserva los que ya tienes) ---
+        $diasFormateados = [];
+        $totalesPorDia   = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $fecha = Carbon::today()->subDays($i);
+            $diasFormateados[] = $fecha->format('d/m');
+            $totalesPorDia[]   = (int) Sale::whereDate('sale_date', $fecha)->sum('quantity');
+        }
 
-        // 2. Datos para el Gráfico de Barras (Últimos 7 días)
-        $ventasPorDia = Sale::selectRaw('sale_date, SUM(quantity) as total')
-            ->groupBy('sale_date')
-            ->orderBy('sale_date', 'desc')
-            ->take(7)
-            ->get()
-            ->reverse(); // Lo invertimos para que el gráfico vaya de más viejo a más nuevo
-
-        $diasFormateados = $ventasPorDia->pluck('sale_date')->map(function($date) {
-            return Carbon::parse($date)->format('d M');
-        });
-        $totalesPorDia = $ventasPorDia->pluck('total');
-
-        // 3. Datos para el Gráfico de Dona (Participación por Canal este mes)
-        $ventasPorCanal = Sale::with('channel')
-            ->selectRaw('channel_id, SUM(quantity) as total')
-            ->whereMonth('sale_date', date('m'))
-            ->whereYear('sale_date', date('Y'))
-            ->groupBy('channel_id')
+        $porCanal = Sale::join('channels', 'sales.channel_id', '=', 'channels.id')
+            ->whereYear('sale_date', now()->year)
+            ->whereMonth('sale_date', now()->month)
+            ->select('channels.name', DB::raw('SUM(sales.quantity) as total'))
+            ->groupBy('channels.name')
             ->get();
-            
-        $nombresCanales = $ventasPorCanal->map(function($item) { return $item->channel->name; });
-        $totalesPorCanal = $ventasPorCanal->pluck('total');
+
+        $nombresCanales  = $porCanal->pluck('name');
+        $totalesPorCanal = $porCanal->pluck('total');
+
+        // --- 2. CONSULTA DEL HISTORIAL CON FILTROS Y ORDENAMIENTO ---
+        $query = Sale::with(['channel', 'product'])
+            ->join('channels', 'sales.channel_id', '=', 'channels.id')
+            ->join('products', 'sales.product_id', '=', 'products.id')
+            ->select('sales.*');
+
+        // Búsqueda por texto (producto, tamaño o ruta)
+        if ($request->filled('buscar')) {
+            $texto = trim($request->buscar);
+            $query->where(function ($q) use ($texto) {
+                $q->where('products.name', 'like', "%{$texto}%")
+                  ->orWhere('products.size', 'like', "%{$texto}%")
+                  ->orWhere('channels.name', 'like', "%{$texto}%");
+            });
+        }
+
+        // Filtro por ruta / canal
+        if ($request->filled('channel_id')) {
+            $query->where('sales.channel_id', $request->channel_id);
+        }
+
+        // Filtro por fecha (desde / hasta)
+        if ($request->filled('fecha_desde')) {
+            $query->whereDate('sales.sale_date', '>=', $request->fecha_desde);
+        }
+        if ($request->filled('fecha_hasta')) {
+            $query->whereDate('sales.sale_date', '<=', $request->fecha_hasta);
+        }
+
+        // Ordenamiento
+        $orden = $request->input('orden', 'fecha_desc');
+        switch ($orden) {
+            case 'fecha_asc':
+                $query->orderBy('sales.sale_date', 'asc')->orderBy('sales.id', 'asc');
+                break;
+            case 'cantidad_desc':
+                $query->orderBy('sales.quantity', 'desc')->orderBy('sales.sale_date', 'desc');
+                break;
+            case 'cantidad_asc':
+                $query->orderBy('sales.quantity', 'asc')->orderBy('sales.sale_date', 'desc');
+                break;
+            case 'ruta_asc':
+                $query->orderBy('channels.name', 'asc')->orderBy('sales.sale_date', 'desc');
+                break;
+            case 'ruta_desc':
+                $query->orderBy('channels.name', 'desc')->orderBy('sales.sale_date', 'desc');
+                break;
+            case 'fecha_desc':
+            default:
+                $query->orderBy('sales.sale_date', 'desc')->orderBy('sales.id', 'desc');
+                break;
+        }
+
+        $allSales = $query->paginate(15)->withQueryString();
+
+        // Listas para los selects de filtro y modal de edición
+        $channels = Channel::orderBy('name')->get();
+        $products = Product::orderBy('name')->get();
 
         return view('reports.index', compact(
-            'allSales', 'diasFormateados', 'totalesPorDia', 'nombresCanales', 'totalesPorCanal'
+            'diasFormateados',
+            'totalesPorDia',
+            'nombresCanales',
+            'totalesPorCanal',
+            'allSales',
+            'channels',
+            'products'
         ));
     }
 }
