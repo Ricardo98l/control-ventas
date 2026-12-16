@@ -5,9 +5,14 @@
                 <h2 class="font-extrabold text-2xl text-slate-800 leading-tight tracking-tight">
                     {{ __('Panel de Control - Sistema de Cargas') }}
                 </h2>
-                <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest hidden md:inline-block">Versión 1.0</span>
+                <span class="bg-indigo-100 text-indigo-800 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest hidden md:inline-block">Versión 1.1</span>
             </div>
-            
+
+            <a href="{{ route('reportes.ventas.pdf') }}" target="_blank"
+            class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">
+                Imprimir Reporte PDF
+            </a>
+
             <a href="{{ route('reports.index') }}" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-5 rounded-xl text-sm transition-colors shadow-lg shadow-indigo-200 flex items-center gap-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"></path></svg>
                 Ver Estadísticas e Historial
